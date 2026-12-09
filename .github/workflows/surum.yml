@@ -100,7 +100,7 @@ jobs:
           $not = @"
           **Kurulum:** ``IphoneFixTransfer.exe`` dosyasını indirip çalıştırın. Program kendini kurar, masaüstüne ve Başlat menüsüne kısayol koyar. Kurulu sürümler bu sürüme kendiliğinden güncellenir.
 
-Bu sürümde telefon ve bilgisayar arasında iki yönlü not (link veya yazı) aktarımı vardır.
+          Bu sürümde telefon ve bilgisayar arasında iki yönlü not (link veya yazı) aktarımı vardır. / This release adds two-way notes (a link or text) between the phone and the PC.
 
           **Install:** download and run ``IphoneFixTransfer.exe``. It installs itself and puts a shortcut on the desktop and in the Start menu. Installed copies update to this release automatically.
 
