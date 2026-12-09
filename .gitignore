@@ -1,0 +1,5 @@
+/target
+/release
+ayarlar.ini
+guncelleme/
+*.old

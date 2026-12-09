@@ -1,0 +1,26 @@
+[package]
+name = "iphonefix-transfer"
+version = "1.1.0"
+edition = "2021"
+description = "IphoneFix Transfer: send photos and videos from an iPhone to a Windows PC over Wi-Fi by scanning a QR code"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/saffetcelik/iphonefix-transfer"
+readme = "README.md"
+
+[[bin]]
+name = "IphoneFixTransfer"
+path = "src/main.rs"
+
+[dependencies]
+tiny_http = "0.12"
+qrcode = { version = "0.15", default-features = false }
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+sha2 = "0.10"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en" data-theme="light"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Tema programın ayarından gelir: tarayıcının ve eklentilerin otomatik karartması devre dışı. -->
+<meta name="color-scheme" content="light dark">
+<meta name="darkreader-lock">
+<title>IphoneFix Transfer</title>
+<link rel="icon" href="/icon.svg">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f3f4f6;--side:#e9ebee;--panel:#ffffff;--text:#1b1f24;--muted:#5f6772;--line:#d5d9df;--field:#eceef1;
+  --accent:#1a73c9;--accent-text:#fff;--ok:#1e8e3e;--warn:#b26a00;--err:#c5221f;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#1b1b1b;--side:#202020;--panel:#1f1f1f;--text:#e6e6e6;--muted:#8f959d;--line:#3a3a3a;--field:#2b2b2b;
+  --accent:#1e7ede;--ok:#3fc56b;--warn:#f0a53a;--err:#f2695c;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;display:flex}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:1px solid transparent;border-radius:3px;padding:8px 14px;cursor:pointer;background:var(--field)}
+button:hover{filter:brightness(.96)}
+:root[data-theme=dark] button:hover{filter:brightness(1.15)}
+button.primary{background:var(--accent);color:var(--accent-text)}
+button.link{background:none;color:var(--accent);padding:6px 8px}
+select{font:inherit;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:3px;padding:7px 8px;max-width:230px}
+
+/* sol menü */
+aside{width:216px;flex:none;background:var(--side);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;padding:16px 10px}
+.brand{padding:2px 10px 14px}
+.brand b{display:block;font-size:22px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
+.brand span{color:var(--muted);font-size:13px}
+nav{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+nav button{text-align:start;background:none;font-size:15px;padding:9px 12px}
+nav button.on{background:var(--accent);color:var(--accent-text)}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.side-foot button{text-align:start}
+.status{padding:0 12px 10px;font-size:13px;display:flex;align-items:center;gap:8px;color:var(--warn)}
+.status i{width:8px;height:8px;background:currentColor;flex:none}
+.status.ok{color:var(--ok)}.status.off{color:var(--err)}
+
+/* içerik */
+main{flex:1;min-width:0;overflow:auto;padding:18px 22px;display:flex;flex-direction:column}
+.page{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}
+.head{display:flex;align-items:baseline;gap:12px}
+.head h1{font-size:22px;font-weight:400;margin:0}
+.head span{color:var(--muted);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.muted{color:var(--muted)}
+.note{padding:10px 14px;font-size:13px;color:var(--warn);border:1px solid var(--line);border-inline-start:3px solid var(--warn);border-radius:3px;background:var(--panel)}
+
+/* bağlantı ekranı */
+.connect{margin:auto;display:flex;gap:28px;padding:26px;align-items:center;max-width:760px;width:100%}
+.qrbox{background:#fff;border:1px solid #c9ced6;padding:8px;width:248px;height:248px;flex:none}
+.qrbox img{width:100%;height:100%;display:block;image-rendering:pixelated}
+.connect h2{font-size:19px;font-weight:600;margin:0 0 2px}
+.steps{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.steps li{display:flex;gap:10px}
+.steps b{flex:none;width:22px;height:22px;display:grid;place-items:center;background:var(--accent);color:var(--accent-text);font-size:12px;font-weight:600;border-radius:2px}
+.addr{margin-top:16px;display:flex;gap:8px}
+.addr code{flex:1;min-width:0;padding:8px 10px;background:var(--field);border:1px solid var(--line);border-radius:3px;font:12.5px Consolas,ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
+
+/* aktarım ekranı */
+.summary{display:flex;align-items:stretch}
+.summary>div{padding:14px 18px;border-inline-end:1px solid var(--line);min-width:150px}
+.summary .k{color:var(--muted);font-size:13px}
+.summary .v{font-size:28px;font-weight:300;color:var(--accent);line-height:1.2}
+.summary .fold{flex:1;border:0;display:flex;align-items:center;gap:10px;min-width:0}
+.grow{flex:1;min-width:0}
+.path{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
+.qrmini{padding:16px;display:flex;gap:18px;align-items:center}
+.qrmini .qrbox{width:140px;height:140px;padding:5px}
+.list{flex:1;display:flex;flex-direction:column;min-height:220px;overflow:hidden}
+.list .hd{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:10px}
+.list .hd b{font-size:16px;font-weight:400}
+#files{overflow:auto;flex:1}
+.row{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.row:hover{background:var(--field)}
+.row.new{animation:in 1.2s ease}
+@keyframes in{from{background:color-mix(in srgb,var(--ok) 22%,transparent)}}
+.tag{flex:none;width:46px;text-align:center;font-size:10.5px;font-weight:600;letter-spacing:.03em;padding:3px 0;border:1px solid var(--line);border-radius:2px;color:var(--muted)}
+.row .nm{flex:1;min-width:0}
+.row .nm>div:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .meta{color:var(--muted);font-size:12.5px;text-align:end;white-space:nowrap}
+.row.skip .nm{color:var(--muted)}
+.row .act{white-space:nowrap}
+.done{color:var(--ok);font-size:12.5px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.done i{width:8px;height:8px;background:currentColor}
+.pb{height:4px;background:var(--line);margin-top:6px}
+.pb i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.empty{flex:1;display:grid;place-items:center;text-align:center;color:var(--muted);padding:30px}
+.empty b{display:block;color:var(--text);font-size:16px;font-weight:400;margin-bottom:2px}
+
+/* ayarlar, hakkında */
+.group{padding:0 18px}
+.group h3{font-size:16px;font-weight:400;margin:0;padding:14px 0 4px}
+.item{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.group h3+.item{border-top:0}
+.seg{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.seg button{border-radius:0;border:0;background:var(--field);padding:7px 14px}
+.seg button.on{background:var(--accent);color:var(--accent-text)}
+.sw{position:relative;width:40px;height:20px;flex:none}
+.sw input{opacity:0;width:100%;height:100%;margin:0;cursor:pointer;position:absolute;z-index:1}
+.sw span{position:absolute;inset:0;border-radius:10px;border:1px solid var(--muted);transition:.15s}
+.sw span:after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:var(--muted);top:3px;inset-inline-start:3px;transition:.15s}
+.sw input:checked+span{background:var(--accent);border-color:var(--accent)}
+.sw input:checked+span:after{background:#fff;transform:translateX(20px)}
+[dir=rtl] .sw input:checked+span:after{transform:translateX(-20px)}
+.about{padding:20px;display:flex;gap:18px}
+.about img{width:56px;height:56px;flex:none}
+.about h2{margin:0;font-size:20px;font-weight:600}
+.about p{margin:6px 0 0}
+.about a{color:var(--accent)}
+.sponsor{padding:20px;border-inline-start:3px solid var(--accent)}
+.sponsor .lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sponsor h3{margin:4px 0 0;font-size:20px;font-weight:600}
+.sponsor .tagline{margin:2px 0 10px}
+.sponsor p{margin:0;color:var(--muted);max-width:720px}
+.sponsor ul{margin:14px 0 16px;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px 22px}
+.sponsor li{display:flex;gap:8px;align-items:baseline;font-size:13px}
+.sponsor li:before{content:"";width:6px;height:6px;background:var(--accent);flex:none;transform:translateY(-1px)}
+.sponsor a.cta{display:inline-block;background:var(--accent);color:var(--accent-text);padding:8px 14px;border-radius:3px;text-decoration:none}
+.sponsor small{display:block;margin-top:12px;color:var(--muted);font-size:12px}
+.clip{padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:none;position:sticky;bottom:0;z-index:2}
+.clip-h{display:flex;align-items:flex-start;gap:12px}
+.clip-h b{font-size:15px;font-weight:600}
+.clip-h .muted{font-size:12.5px}
+.clip-send{display:flex;gap:8px;align-items:flex-end}
+.clip-send textarea{flex:1;min-height:58px;max-height:140px;resize:vertical;font:inherit;color:var(--text);background:var(--field);border:1px solid var(--line);border-radius:3px;padding:8px 10px}
+#noteList{display:flex;flex-direction:column;max-height:168px;overflow:auto}
+.nitem{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-top:1px solid var(--line)}
+.nitem .who{flex:none;width:108px;font-size:12px;color:var(--muted)}
+.nitem .who b{display:block;color:var(--text);font-weight:600}
+.nitem.phone .who b{color:var(--accent)}
+.nitem .txt{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.nitem .txt a{color:var(--accent);cursor:pointer}
+.nitem .acts{flex:none;display:flex;gap:2px}
+.nitem.new{animation:in 1.2s ease}
+.toast{position:fixed;left:50%;top:22px;transform:translateX(-50%);opacity:0;background:#202124;color:#fff;padding:8px 14px;border-radius:3px;font-size:13px;transition:opacity .2s;pointer-events:none;z-index:5}
+.toast.show{opacity:1}
+@media (max-width:760px){aside{width:168px}.connect{flex-direction:column;text-align:center}.sponsor ul{grid-template-columns:1fr}.summary>div{min-width:0}}
+body.pre aside,body.pre .head{display:none}
+body.pre .connect{box-shadow:none}
+.pre-brand{display:none;text-align:center;margin:auto auto 0;padding-top:8px}
+.pre-brand b{font-size:22px;font-weight:600}
+body.pre .pre-brand{display:block;margin:8px auto 0}
+body.pre .connect{margin:18px auto 0}
+body.pre #fwNote{margin:0 auto;max-width:760px;width:100%}
+body.pre main:after{content:none;margin:0}
+</style></head><body class="pre">
+<aside>
+  <div class="brand"><b>IphoneFix</b><span>Transfer</span></div>
+  <div class="status" id="pill"><i></i><span id="pillText"></span></div>
+  <nav>
+    <button data-tab="transfer" class="on" data-t="tab_transfer"></button>
+    <button data-tab="settings" data-t="tab_settings"></button>
+    <button data-tab="about" data-t="tab_about"></button>
+  </nav>
+  <div class="side-foot">
+    <button id="goNotes" data-t="notes_title"></button>
+    <button class="primary open-folder" data-t="open_folder"></button>
+    <span class="muted" style="font-size:12px;padding:0 4px">v<span class="ver"></span></span>
+  </div>
+</aside>
+
+<main>
+  <!-- AKTARIM -->
+  <div class="page" id="tab-transfer">
+    <div class="head"><h1 data-t="tab_transfer"></h1><span data-t="app_tagline"></span></div>
+    <div class="pre-brand"><b>IphoneFix Transfer</b><div class="muted" data-t="app_tagline"></div></div>
+    <div class="note" id="portNote" hidden></div>
+
+    <!-- 1: telefon henüz bağlanmadı → yalnızca QR -->
+    <section class="panel connect" id="connect">
+      <div class="qrbox"><img src="/qr.svg" alt="QR"></div>
+      <div class="grow">
+        <h2 data-t="qr_title"></h2>
+        <div class="muted" data-t="qr_sub"></div>
+        <ul class="steps">
+          <li><b>1</b><span data-t="step1"></span></li>
+          <li><b>2</b><span data-t="step2"></span></li>
+          <li><b>3</b><span data-t="step3"></span></li>
+        </ul>
+        <div class="addr"><code class="url"></code><button class="copy" data-t="copy"></button></div>
+      </div>
+    </section>
+    <div class="note" id="fwNote" hidden data-t="fw_hint"></div>
+
+    <!-- 2: telefon bağlandı → aktarım araçları -->
+    <div id="tools" hidden style="display:contents">
+      <section class="panel summary">
+        <div><div class="k" data-t="k_files"></div><div class="v" id="adet">0</div></div>
+        <div><div class="k" data-t="k_size"></div><div class="v" id="toplam">0 MB</div></div>
+        <div><div class="k" data-t="k_active"></div><div class="v" id="aktif">0</div></div>
+        <div class="fold">
+          <div class="grow"><div data-t="folder"></div><div class="path klasor"></div></div>
+          <button id="toggleQr"></button>
+        </div>
+      </section>
+      <section class="panel qrmini" id="qrmini" hidden>
+        <div class="qrbox"><img src="/qr.svg" alt="QR"></div>
+        <div class="grow">
+          <div data-t="qr_title"></div>
+          <div class="muted" data-t="qr_sub"></div>
+          <div class="addr"><code class="url"></code><button class="copy" data-t="copy"></button></div>
+        </div>
+      </section>
+      <section class="panel list">
+        <div class="hd"><b data-t="recent"></b><span class="muted" id="cnt"></span></div>
+        <div id="files"></div>
+      </section>
+    </div>
+
+    <section class="panel clip" id="clip">
+      <div class="clip-h">
+        <div class="grow"><b data-t="notes_title"></b><div class="muted" data-t="notes_sub"></div></div>
+        <button class="link" id="notesClear" data-t="notes_clear" hidden></button>
+      </div>
+      <div id="noteList"></div>
+      <div class="clip-send">
+        <textarea id="noteIn" maxlength="16000" data-ph="notes_ph"></textarea>
+        <button class="primary" id="noteSend" data-t="notes_send"></button>
+      </div>
+    </section>
+  </div>
+
+  <!-- AYARLAR -->
+  <div class="page" id="tab-settings" hidden>
+    <div class="head"><h1 data-t="tab_settings"></h1></div>
+    <section class="panel group">
+      <div class="item">
+        <div class="grow"><div data-t="s_language"></div><div class="muted" data-t="s_language_sub"></div></div>
+        <select id="lang"></select></div>
+      <div class="item">
+        <div class="grow"><div data-t="s_theme"></div><div class="muted" data-t="s_theme_sub"></div></div>
+        <div class="seg" id="theme">
+          <button data-v="sistem" data-t="theme_system"></button>
+          <button data-v="acik" data-t="theme_light"></button>
+          <button data-v="koyu" data-t="theme_dark"></button>
+        </div></div>
+      <div class="item">
+        <div class="grow"><div data-t="folder"></div><div class="muted" data-t="s_folder_sub"></div><div class="path klasor" style="margin-top:3px"></div></div>
+        <button class="link" id="resetFolder" data-t="reset" hidden></button>
+        <button id="pickFolder" data-t="change"></button></div>
+    </section>
+    <section class="panel group">
+      <h3 data-t="s_updates"></h3>
+      <div class="item">
+        <div class="grow"><div data-t="s_auto_update"></div><div class="muted" data-t="s_auto_update_sub"></div></div>
+        <label class="sw"><input type="checkbox" id="auto"><span></span></label></div>
+      <div class="item">
+        <div class="grow"><div><span data-t="version"></span> <span class="ver"></span></div><div class="muted" id="upText"></div></div>
+        <button class="primary" id="upInstall" data-t="up_restart" hidden></button>
+        <button id="upCheck" data-t="check_now"></button></div>
+    </section>
+  </div>
+
+  <!-- HAKKINDA -->
+  <div class="page" id="tab-about" hidden>
+    <div class="head"><h1 data-t="tab_about"></h1></div>
+    <section class="panel about">
+      <img src="/icon.svg" alt="">
+      <div>
+        <h2>IphoneFix Transfer <span class="muted" style="font-weight:400;font-size:14px">v<span class="ver"></span></span></h2>
+        <p data-t="a_desc"></p>
+        <p class="muted" data-t="a_privacy"></p>
+        <p style="margin-top:14px" data-t="a_built"></p>
+        <p class="muted" data-t="a_built_sub" style="margin-top:2px"></p>
+        <p class="muted"><span data-t="a_license"></span>
+          <a id="repo" target="_blank" rel="noopener" data-t="a_source"></a></p>
+      </div>
+    </section>
+    <section class="panel sponsor">
+      <div class="lbl" data-t="hf_badge"></div>
+      <h3>HukukFix</h3>
+      <div class="tagline" data-t="hf_tag"></div>
+      <p data-t="hf_desc"></p>
+      <ul><li data-t="hf_f1"></li><li data-t="hf_f2"></li><li data-t="hf_f3"></li><li data-t="hf_f4"></li></ul>
+      <a class="cta" href="https://hukukfix.com/?utm_source=iphonefix-transfer" target="_blank" rel="noopener" data-t="hf_cta"></a>
+      <small>HukukFix Yazılım ve Teknoloji A.Ş. · hukukfix.com</small>
+    </section>
+    <div class="muted" style="font-size:12px" data-t="close_note"></div>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id), $$=s=>document.querySelectorAll(s);
+const RTL=['ar','fa','he','ur'];
+let ALL={},L={},EN={},S=null,started=Date.now(),showQr=false,lastKey='',seen=new Set(),firstList=true,ver=null;
+const t=(k,...a)=>(L[k]||EN[k]||k).replace(/\{(\d)\}/g,(_,i)=>a[i]??'');
+const mb=b=>b>=1073741824?(b/1073741824).toFixed(2)+' GB':(b/1048576).toFixed(1)+' MB';
+const ext=n=>{const m=/\.([a-z0-9]{1,5})$/i.exec(n);return m?m[1].toUpperCase():'—'};
+const toast=x=>{const e=$('toast');e.textContent=x;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800)};
+const post=(p,q)=>fetch(p+(q?'?'+new URLSearchParams(q):''),{method:'POST'}).then(tick);
+
+function applyLang(){
+  const code=S&&S.dil!=='oto'?S.dil:(S?S.sistemDil:'en');
+  L=ALL[code]||EN;document.documentElement.lang=code;document.documentElement.dir=RTL.includes(code)?'rtl':'ltr';
+  $$('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  $$('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
+  const sel=$('lang');sel.innerHTML='';
+  const add=(v,n)=>{const o=document.createElement('option');o.value=v;o.textContent=n;sel.append(o)};
+  add('oto',t('auto')+' ('+((ALL[S?S.sistemDil:'en']||EN)._name)+')');
+  Object.keys(ALL).sort((a,b)=>ALL[a]._name.localeCompare(ALL[b]._name)).forEach(c=>add(c,ALL[c]._name));
+  sel.value=S?S.dil:'oto';lastKey='';noteKey='';
+}
+function applyTheme(){
+  const v=S?S.tema:'sistem';
+  const dark=v==='koyu'||(v==='sistem'&&matchMedia('(prefers-color-scheme:dark)').matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  $$('#theme button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',applyTheme);
+
+function render(){
+  const s=S;
+  $$('.url').forEach(e=>e.textContent=s.url);$$('.klasor').forEach(e=>{e.textContent=s.klasor;e.title=s.klasor});
+  $$('.ver').forEach(e=>e.textContent=s.surum);$('repo').href=s.depo;
+  // durum
+  const live=s.bagli||s.aktif>0,p=$('pill');p.classList.toggle('ok',live);p.classList.toggle('off',s.telefon&&!live);
+  $('pillText').textContent=!s.telefon?t('st_waiting'):s.aktif?t('st_transferring'):live?t('st_connected'):t('st_disconnected');
+  // ekran: telefon bu oturumda bağlandıysa QR gider, araçlar gelir
+  document.body.classList.toggle('pre',!s.telefon);$('connect').hidden=s.telefon;$('tools').hidden=!s.telefon;
+  $('qrmini').hidden=!showQr;$('toggleQr').textContent=t(showQr?'hide_qr':'show_qr');
+  if(s.portNotu){$('portNote').hidden=false;$('portNote').textContent=t('port_note',s.portNotu[0],s.portNotu[1])}
+  $('fwNote').hidden=Date.now()-started<25000;
+  $('adet').textContent=s.adet;$('toplam').textContent=mb(s.toplam);$('aktif').textContent=s.aktif;
+  // liste
+  const key=s.dosyalar.length+'|'+s.suren.map(r=>r.id+':'+r.alinan).join();
+  if(key!==lastKey){lastKey=key;
+    $('cnt').textContent=s.dosyalar.length?t('n_items',s.dosyalar.length):'';
+    const f=$('files');f.innerHTML='';
+    if(!s.dosyalar.length&&!s.suren.length){
+      f.innerHTML='<div class="empty"><div><b></b><span></span></div></div>';
+      f.querySelector('b').textContent=t('empty_title');f.querySelector('span').textContent=t('empty_sub');
+    }
+    for(const d of s.suren){
+      const pct=d.toplam?Math.min(100,Math.round(d.alinan/d.toplam*100)):null;
+      const r=document.createElement('div');r.className='row';
+      r.innerHTML='<div class="tag"></div><div class="nm"><div></div><div class="pb"><i></i></div></div><div class="meta"></div>';
+      r.children[0].textContent=ext(d.ad);r.querySelector('.nm div').textContent=d.ad;r.querySelector('i').style.width=(pct??50)+'%';
+      r.children[2].append(pct===null?mb(d.alinan):pct+'%',document.createElement('br'),d.toplam?mb(d.alinan)+' / '+mb(d.toplam):'');
+      f.append(r);
+    }
+    for(const d of s.dosyalar){
+      const r=document.createElement('div');r.className='row'+(d.atlandi?' skip':'')+(!firstList&&!seen.has(d.i)?' new':'');
+      seen.add(d.i);
+      r.innerHTML='<div class="tag"></div><div class="nm"><div></div><div class="path"></div></div><button class="link act"></button><button class="link act"></button><div class="meta"></div>';
+      r.children[0].textContent=ext(d.ad);r.querySelector('.nm div').textContent=d.ad;r.querySelector('.nm div').title=d.ad;
+      r.querySelector('.path').textContent=d.klasor;r.querySelector('.path').title=d.klasor;
+      const [g,b]=r.querySelectorAll('.act');
+      g.textContent=t('show_in_folder');g.onclick=()=>post('/api/open-file',{i:d.i,goster:1});
+      b.textContent=t('open_file');b.onclick=()=>post('/api/open-file',{i:d.i});
+      r.children[4].append(d.atlandi?t('already'):mb(d.boyut),document.createElement('br'),d.saat);
+      f.append(r);
+    }
+    firstList=false;
+  }
+  // ayarlar
+  $('auto').checked=s.otoGuncelle;$('resetFolder').hidden=!s.klasorOzel;
+  const g=s.guncelleme,m={idle:'up_idle',checking:'up_checking',latest:'up_latest',downloading:'up_downloading',ready:'up_ready',error:'up_error'};
+  let u=t(m[g.faz]||'up_idle',g.surum);
+  if(g.denetim&&g.faz!=='checking'&&g.faz!=='downloading')u+=' · '+t('up_last',g.denetim);
+  $('upText').textContent=u;$('upInstall').hidden=g.faz!=='ready';
+  renderNotes(s);
+}
+let noteKey='',noteKnown=new Set(),notesPrimed=false;
+function openUrl(href){fetch('/api/open-url',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:href})}
+function linkify(el,text){
+  el.textContent='';
+  const re=/https?:\/\/[^\s<>"']+/gi;
+  let last=0,m,first='';
+  while((m=re.exec(text))){
+    el.append(document.createTextNode(text.slice(last,m.index)));
+    let href=m[0].replace(/[),.;:]+$/,'');
+    if(href.endsWith(')')&&!href.includes('('))href=href.slice(0,-1);
+    if(!/^https?:\/\//i.test(href)||href.includes('@')){el.append(document.createTextNode(m[0]));last=m.index+m[0].length;continue}
+    if(!first)first=href;
+    const a=document.createElement('a');a.href=href;a.textContent=href;
+    a.onclick=ev=>{ev.preventDefault();openUrl(href)};
+    el.append(a,document.createTextNode(m[0].slice(href.length)));
+    last=m.index+m[0].length;
+  }
+  el.append(document.createTextNode(text.slice(last)));
+  return first;
+}
+function renderNotes(s){
+  const notes=s.notlar||[];
+  const key=document.documentElement.lang+'|'+notes.map(n=>n.id).join(',');
+  $('notesClear').hidden=!notes.length;
+  const fresh=[];
+  if(!notesPrimed){notes.forEach(n=>noteKnown.add(n.id));notesPrimed=true}
+  else notes.forEach(n=>{
+    if(noteKnown.has(n.id))return;
+    noteKnown.add(n.id);fresh.push(n.id);
+    if(n.kim==='telefon'){toast(t('notes_from_phone')+': '+String(n.metin||'').replace(/\s+/g,' ').slice(0,80));$('clip').scrollIntoView({block:'nearest'})}
+  });
+  if(key===noteKey)return;
+  noteKey=key;
+  const box=$('noteList');box.textContent='';
+  if(!notes.length){const e=document.createElement('div');e.className='muted';e.style.fontSize='13px';e.textContent=t('notes_empty');box.append(e);return}
+  for(const n of notes){
+    const row=document.createElement('div');
+    row.className='nitem'+(n.kim==='telefon'?' phone':'')+(fresh.includes(n.id)?' new':'');
+    const who=document.createElement('div');who.className='who';
+    const b=document.createElement('b');b.textContent=t(n.kim==='telefon'?'notes_from_phone':'notes_from_pc');
+    who.append(b,document.createTextNode(n.saat||''));
+    const txt=document.createElement('div');txt.className='txt';
+    const first=linkify(txt,n.metin||'');
+    const acts=document.createElement('div');acts.className='acts';
+    const c=document.createElement('button');c.className='link';c.textContent=t('notes_copy');c.onclick=()=>navigator.clipboard.writeText(n.metin||'').then(()=>toast(t('notes_copied'))).catch(()=>{});
+    acts.append(c);
+    if(first){const o=document.createElement('button');o.className='link';o.textContent=t('notes_open');o.onclick=()=>openUrl(first);acts.append(o)}
+    row.append(who,txt,acts);box.append(row);
+  }
+}
+let seq=0;
+async function tick(){
+  const my=++seq;
+  try{
+    const s=await (await fetch('/api/state',{cache:'no-store'})).json();
+    if(my!==seq)return;
+    // Güncelleme kurulup program yeniden başladıysa yeni arayüzü yükle.
+    if(ver&&ver!==s.surum){location.reload();return}
+    ver=s.surum;
+    const relang=!S||S.dil!==s.dil||S.sistemDil!==s.sistemDil, retheme=!S||S.tema!==s.tema;
+    S=s;if(relang)applyLang();if(retheme)applyTheme();render();
+  }catch(e){$('pillText').textContent=t('st_closed');$('pill').classList.remove('ok');$('pill').classList.add('off')}
+}
+$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  ['transfer','settings','about'].forEach(n=>$('tab-'+n).hidden=n!==b.dataset.tab)});
+$$('.copy').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(S.url);toast(t('copied'))}catch(e){}});
+$$('.open-folder').forEach(b=>b.onclick=()=>post('/api/open-folder'));
+$('toggleQr').onclick=()=>{showQr=!showQr;render()};
+$('lang').onchange=e=>post('/api/settings',{dil:e.target.value});
+$$('#theme button').forEach(b=>b.onclick=()=>post('/api/settings',{tema:b.dataset.v}));
+$('auto').onchange=e=>post('/api/settings',{oto:e.target.checked?1:0});
+$('pickFolder').onclick=()=>post('/api/pick-folder',{baslik:t('folder')});
+$('resetFolder').onclick=()=>post('/api/reset-folder');
+$('upCheck').onclick=()=>post('/api/update-check');
+$('upInstall').onclick=()=>post('/api/update-install');
+$('goNotes').onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('on',x.dataset.tab==='transfer'));
+  ['transfer','settings','about'].forEach(n=>$('tab-'+n).hidden=n!=='transfer');$('noteIn').focus()};
+$('notesClear').onclick=()=>post('/api/notes-clear');
+$('noteSend').onclick=async()=>{
+  const text=$('noteIn').value;if(!text.trim())return;
+  $('noteSend').disabled=true;
+  try{
+    const r=await fetch('/api/note',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:text});
+    if(r.status===413){toast(t('notes_too_long'));return}
+    if(!r.ok)throw 0;
+    $('noteIn').value='';toast(t('notes_sent'));
+  }catch(e){toast(t('st_closed'))}
+  finally{$('noteSend').disabled=false;tick()}
+};
+$('noteIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('noteSend').click()}});
+addEventListener('pagehide',()=>navigator.sendBeacon('/api/bye'));
+try{moveTo(Math.max(0,screen.availLeft+(screen.availWidth-outerWidth)/2),Math.max(0,screen.availTop+(screen.availHeight-outerHeight)/2))}catch(e){}
+fetch('/i18n.json').then(r=>r.json()).then(a=>{ALL=a;EN=a.en;L=EN;tick();setInterval(tick,1000)});
+</script></body></html>

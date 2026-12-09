@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IphoneFix">
+<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon.svg">
+<title>IphoneFix Transfer</title>
+<style>
+ :root{color-scheme:light dark;--a:#1a73c9;--ok:#16a34a;--err:#dc2626;--line:#8883;--muted:#8a8f98}
+ *{box-sizing:border-box}
+ body{font-family:-apple-system,system-ui,sans-serif;margin:0 auto;padding:22px 18px calc(22px + env(safe-area-inset-bottom));max-width:640px}
+ header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+ header img{width:44px;height:44px}
+ h1{font-size:20px;margin:0}
+ h2{font-size:17px;margin:0}
+ .conn{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+ .conn i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+ .conn.lost{color:var(--err)}.conn.lost i{background:var(--err)}
+ label.btn,button.send{display:block;width:100%;text-align:center;background:var(--a);color:#fff;padding:18px;border:0;border-radius:6px;font-size:17px;font-weight:600}
+ label.btn:active,button.send:active{filter:brightness(.92)}
+ button.send{padding:14px;font-size:16px;margin-top:8px}
+ button.send:disabled{opacity:.55}
+ input{display:none}
+ .hint{font-size:13px;color:var(--muted);text-align:center;margin:12px 0 0}
+ #sum{margin:22px 0 8px;font-size:15px;font-weight:650}
+ .f{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+ .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .bar{width:90px;height:6px;background:#8884;border-radius:3px;overflow:hidden}
+ .bar i{display:block;height:100%;width:0;background:var(--a)}
+ .ok .bar i{background:var(--ok)}.err .bar i{background:var(--err)}
+ .st{min-width:46px;text-align:end;color:var(--muted)}
+ .clip{margin:0 0 22px;padding:14px;border:1px solid var(--line);border-radius:10px}
+ .clip-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ .sub{font-size:13px;color:var(--muted);margin:4px 0 10px}
+ textarea{width:100%;font:16px/1.4 -apple-system,system-ui,sans-serif;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:84px;resize:vertical}
+ button.link,a.link{background:none;border:0;color:var(--a);font:inherit;padding:6px 0;text-decoration:none}
+ .nitem{padding:10px 0;border-top:1px solid var(--line)}
+ .nitem .who{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+ .nitem .who b{font-weight:600}
+ .nitem.pc .who b{color:var(--a)}
+ .txt{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;-webkit-user-select:text;user-select:text}
+ .txt a{color:var(--a)}
+ .acts{display:flex;gap:14px}
+ .empty{font-size:13px;color:var(--muted);padding:2px 0 8px}
+ .flash{font-size:13px;color:var(--ok);min-height:1.2em;margin:8px 0 0}
+ .flash.bad{color:var(--err)}
+</style></head><body>
+<header><img src="/icon.svg" alt=""><div><h1 data-t="p_title">Send to computer</h1>
+<div class="conn" id="conn"><i></i><span id="connText"></span></div></div></header>
+
+<section class="clip">
+ <div class="clip-h"><h2 data-t="notes_title">Notes</h2>
+  <button type="button" class="link" id="notesClear" data-t="notes_clear" hidden></button></div>
+ <p class="sub" data-t="notes_sub"></p>
+ <div id="noteList"></div>
+ <textarea id="noteIn" maxlength="16000" autocapitalize="off" autocomplete="off" data-ph="notes_ph"></textarea>
+ <button type="button" class="send" id="noteSend" data-t="notes_send">Send</button>
+ <div class="flash" id="noteMsg"></div>
+</section>
+
+<label class="btn" for="f" data-t="p_pick">Choose photos / videos</label>
+<input id="f" type="file" multiple accept="image/*,video/*">
+<p class="hint" id="hint" data-t="p_tip"></p>
+<div id="sum"></div><div id="list"></div>
+<script>
+const T=new URLSearchParams(location.search).get('t')||'';
+const RTL=['ar','fa','he','ur'];
+let L={},EN={};
+const t=(k,...a)=>(L[k]||EN[k]||k).replace(/\{(\d)\}/g,(_,i)=>a[i]??'');
+function pick(all){const have=Object.keys(all);
+ for(const raw of navigator.languages||[navigator.language||'en']){const l=raw.toLowerCase();
+  if(l.startsWith('zh'))return /tw|hk|mo|hant/.test(l)?'zh-tw':'zh';
+  const b=l.split('-')[0];if(have.includes(b))return b}
+ return 'en'}
+const fin=document.getElementById('f'),list=document.getElementById('list'),sum=document.getElementById('sum');
+let total=0,done=0,fail=0,alive=true,busy=0;
+function upd(){sum.textContent=total?t('p_done',done,total)+(fail?' · '+t('p_errors',fail):''):'';
+ document.getElementById('hint').textContent=busy?t('p_hint'):t('p_tip')}
+function conn(){const c=document.getElementById('conn');c.classList.toggle('lost',!alive);
+ document.getElementById('connText').textContent=alive?t('p_connected'):t('p_lost')}
+function applyTexts(){
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+ document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
+ noteKey='';if(lastNotes)renderNotes(lastNotes);
+}
+fetch('/i18n.json').then(r=>r.json()).then(all=>{const c=pick(all);EN=all.en;L=all[c]||EN;
+ document.documentElement.lang=c;document.documentElement.dir=RTL.includes(c)?'rtl':'ltr';
+ applyTexts();upd();conn()});
+let noteKey='',known=new Set(),primed=false,lastNotes=null;
+function linkify(el,text){
+ el.textContent='';
+ const re=/https?:\/\/[^\s<>"']+/gi;
+ let last=0,m,first='';
+ while((m=re.exec(text))){
+  el.append(document.createTextNode(text.slice(last,m.index)));
+  let href=m[0].replace(/[),.;:]+$/,'');
+  if(href.endsWith(')')&&!href.includes('('))href=href.slice(0,-1);
+  if(!/^https?:\/\//i.test(href)||href.includes('@')){el.append(document.createTextNode(m[0]));last=m.index+m[0].length;continue}
+  const a=document.createElement('a');
+  a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=href;
+  if(!first)first=href;
+  el.append(a,document.createTextNode(m[0].slice(href.length)));
+  last=m.index+m[0].length;
+ }
+ el.append(document.createTextNode(text.slice(last)));
+ return first;
+}
+function copyText(s){
+ const msg=document.getElementById('noteMsg');
+ const ok=()=>{msg.classList.remove('bad');msg.textContent=t('notes_copied')};
+ const fallback=()=>{
+  const ta=document.createElement('textarea');
+  ta.value=s;ta.readOnly=true;ta.style.position='fixed';ta.style.top='0';ta.style.fontSize='16px';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.focus();ta.select();
+  let done=false;try{done=document.execCommand('copy')}catch(e){}
+  ta.remove();
+  if(done)ok();else{msg.classList.add('bad');msg.textContent=t('notes_copy')}
+ };
+ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(s).then(ok).catch(fallback);
+ else fallback();
+}
+function renderNotes(data){
+ if(data)lastNotes=data;
+ const notes=(lastNotes&&lastNotes.notlar)||[];
+ const key=document.documentElement.lang+'|'+notes.map(n=>n.id).join(',');
+ const box=document.getElementById('noteList');
+ document.getElementById('notesClear').hidden=!notes.length;
+ if(!primed){notes.forEach(n=>known.add(n.id));primed=true}
+ else notes.forEach(n=>{
+  if(known.has(n.id))return;
+  known.add(n.id);
+  if(n.kim==='bilgisayar'){const m=document.getElementById('noteMsg');m.classList.remove('bad');m.textContent=t('notes_from_pc');document.getElementById('noteList').scrollIntoView({block:'nearest'})}
+ });
+ if(key===noteKey)return;
+ noteKey=key;box.textContent='';
+ if(!notes.length){const e=document.createElement('div');e.className='empty';e.textContent=t('notes_empty');box.append(e);return}
+ for(const n of notes){
+  const row=document.createElement('div');row.className='nitem'+(n.kim==='bilgisayar'?' pc':'');
+  const who=document.createElement('div');who.className='who';
+  const b=document.createElement('b');b.textContent=t(n.kim==='telefon'?'notes_from_phone':'notes_from_pc');
+  const time=document.createElement('span');time.textContent=n.saat||'';
+  who.append(b,time);
+  const txt=document.createElement('div');txt.className='txt';
+  const first=linkify(txt,n.metin||'');
+  const acts=document.createElement('div');acts.className='acts';
+  const c=document.createElement('button');c.type='button';c.className='link';c.textContent=t('notes_copy');
+  c.onclick=()=>copyText(n.metin||'');
+  acts.append(c);
+  if(first){const o=document.createElement('a');o.className='link';o.href=first;o.target='_blank';o.rel='noopener noreferrer';o.textContent=t('notes_open');acts.append(o)}
+  row.append(who,txt,acts);box.append(row);
+ }
+}
+async function hb(){
+ try{
+  const r=await fetch('/hb?t='+encodeURIComponent(T),{cache:'no-store'});
+  alive=r.ok;
+  if(r.ok)renderNotes(await r.json());
+ }catch(e){alive=false}
+ conn();
+}
+hb();setInterval(hb,2000);
+document.getElementById('noteSend').onclick=async()=>{
+ const text=document.getElementById('noteIn').value;
+ if(!text.trim())return;
+ const btn=document.getElementById('noteSend'),msg=document.getElementById('noteMsg');
+ btn.disabled=true;
+ try{
+  const r=await fetch('/note?t='+encodeURIComponent(T),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:text});
+  if(r.status===413){msg.classList.add('bad');msg.textContent=t('notes_too_long');return}
+  if(!r.ok)throw 0;
+  document.getElementById('noteIn').value='';
+  msg.classList.remove('bad');msg.textContent=t('notes_sent');
+  hb();
+ }catch(e){msg.classList.add('bad');msg.textContent=t('p_lost')}
+ finally{btn.disabled=false}
+};
+document.getElementById('noteIn').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();document.getElementById('noteSend').click()}
+});
+document.getElementById('noteIn').addEventListener('focus',()=>{
+ setTimeout(()=>document.getElementById('noteSend').scrollIntoView({block:'nearest'}),300);
+});
+document.getElementById('notesClear').onclick=async()=>{
+ await fetch('/notes-clear?t='+encodeURIComponent(T),{method:'POST'});
+ hb();
+};
+fin.onchange=()=>{const files=[...fin.files];fin.value='';total+=files.length;
+ const q=files.map(f=>{const r=document.createElement('div');r.className='f';
+  r.innerHTML='<span class="n"></span><span class="bar"><i></i></span><span class="st"></span>';
+  r.querySelector('.n').textContent=f.name;r.querySelector('.st').textContent=t('p_queue');list.prepend(r);return [f,r]});
+ const run=async()=>{busy++;upd();while(q.length){const [f,r]=q.shift();await up(f,r)}busy--;upd()};
+ run();run();};
+function up(f,r){return new Promise(res=>{const x=new XMLHttpRequest(),b=r.querySelector('i'),s=r.querySelector('.st');
+ x.open('POST','/upload?t='+encodeURIComponent(T));
+ x.setRequestHeader('X-Filename',encodeURIComponent(f.name));
+ x.setRequestHeader('X-Modified',String(f.lastModified||''));
+ x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);b.style.width=p+'%';s.textContent=p+'%'}};
+ const end=(ok,txt)=>{r.classList.add(ok?'ok':'err');b.style.width='100%';s.textContent=txt;done++;if(!ok)fail++;upd();res()};
+ x.onload=()=>{let m='';try{m=JSON.parse(x.responseText).durum}catch(e){}
+  x.status==200?end(true,m=='atlandi'?t('p_exists'):'✓'):end(false,t('p_error'))};
+ x.onerror=()=>end(false,t('p_error'));
+ x.send(f)})}
+</script></body></html>
