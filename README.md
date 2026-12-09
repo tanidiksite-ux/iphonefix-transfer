@@ -23,6 +23,7 @@ every file, the list of received files and a button to open the folder.
 - **Large videos.** Files are written to disk as they arrive, not held in memory.
 - **No duplicates.** A file sent twice is skipped the second time.
 - **Notes, both ways.** Paste a link or text on the phone and it shows on the PC. Paste on the PC and it shows on the phone, as long as the phone page stays open. Notes are kept only while the program is open.
+- **Files both ways.** Send any file, photo or video from the phone to the PC, or pick files on the PC and download them on the phone.
 - **30 languages**, chosen automatically from the Windows language (the phone page follows the phone's
   language): العربية, বাংলা, Čeština, Deutsch, Ελληνικά, English, Español, فارسی, Français, עברית, हिन्दी,
   Magyar, Bahasa Indonesia, Italiano, 日本語, 한국어, Bahasa Melayu, Nederlands, Polski, Português, Română,
@@ -102,6 +103,7 @@ gelen dosyaların listesi ve klasörü açma düğmesi.
 - **Büyük videolar.** Dosyalar geldikçe diske yazılır, bellekte tutulmaz.
 - **Tekrar yok.** İki kez gönderilen dosya ikinci seferde atlanır.
 - **İki yönlü not.** Telefona yapıştırdığınız link veya yazı bilgisayarda görünür; bilgisayardan yazılan da telefonda görünür (telefon sayfası açıkken). Notlar yalnızca program açıkken durur.
+- **İki yönlü dosya.** Telefondan dosya, fotoğraf veya video bilgisayara gider. Bilgisayardan seçilen dosyalar da telefonda indirilebilir.
 - **30 dil**, Windows diline göre otomatik (telefon sayfası telefonun dilini izler).
 - **Açık ve koyu tema.**
 - **Otomatik güncelleme.** Yeni sürümler arka planda iner, Ed25519 imzasıyla doğrulanır ve kendiliğinden kurulur.

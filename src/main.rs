@@ -84,11 +84,20 @@ struct Note {
     time: String,
 }
 
+/// Bilgisayardan telefona gönderilmek üzere kopyalanan dosya.
+struct OutFile {
+    id: u64,
+    name: String,
+    path: PathBuf,
+    size: u64,
+}
+
 struct State {
     cfg: cfg::Cfg,
     running: Vec<Running>,
     files: Vec<Entry>,
     notes: Vec<Note>,
+    outbox: Vec<OutFile>,
     /// Bu oturumda bağlanan telefonun adresi ve son görülme anı.
     phone: Option<(String, Instant)>,
     bye: Option<Instant>,
@@ -416,6 +425,181 @@ fn clear_notes(app: &App) -> Resp {
     ok()
 }
 
+fn outbox_dir() -> Option<PathBuf> {
+    Some(crate::cfg::dir()?.join("telefona"))
+}
+
+/// Önceki oturumdan kalan kopyaları siler. Dosyanın aslına dokunulmaz.
+fn reset_outbox_dir() {
+    if let Some(d) = outbox_dir() {
+        let _ = fs::remove_dir_all(&d);
+        let _ = fs::create_dir_all(&d);
+    }
+}
+
+fn outbox_list(st: &State) -> Vec<serde_json::Value> {
+    st.outbox
+        .iter()
+        .rev()
+        .map(|f| json!({ "id": f.id.to_string(), "ad": f.name, "boyut": f.size }))
+        .collect()
+}
+
+fn take_outbox(app: &App, id: Option<u64>) -> Vec<OutFile> {
+    let mut st = app.state.lock().unwrap();
+    if id.is_none() {
+        return std::mem::take(&mut st.outbox);
+    }
+    let id = id.unwrap();
+    let mut kept = Vec::new();
+    let mut gone = Vec::new();
+    for f in st.outbox.drain(..) {
+        if f.id == id {
+            gone.push(f);
+        } else {
+            kept.push(f);
+        }
+    }
+    st.outbox = kept;
+    gone
+}
+
+fn delete_outbox(files: Vec<OutFile>) {
+    for f in files {
+        let _ = fs::remove_file(f.path);
+    }
+}
+
+fn content_disposition(name: &str) -> String {
+    let ascii: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii() && c != '"' && c != '\\' && !c.is_control() {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let mut enc = String::new();
+    for b in name.as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(*b, b'.' | b'-' | b'_') {
+            enc.push(*b as char);
+        } else {
+            enc.push_str(&format!("%{b:02X}"));
+        }
+    }
+    let ascii = if ascii.is_empty() { "dosya".into() } else { ascii };
+    format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{enc}")
+}
+
+fn mime_of(name: &str) -> &'static str {
+    match Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "heic" | "heif" => "image/heic",
+        "mp4" | "m4v" => "video/mp4",
+        "mov" => "video/quicktime",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "pdf" => "application/pdf",
+        "txt" => "text/plain; charset=utf-8",
+        "zip" => "application/zip",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Panelden gelen dosyayı telefona kopyalar. Asıl dosyaya dokunulmaz.
+fn store_for_phone(req: &mut Request, app: &App) -> Resp {
+    let raw_name = header(req, "X-Filename").map(str::to_string).unwrap_or_default();
+    let mut name = safe_name(&raw_name);
+    if name.is_empty() {
+        name = format!("dosya_{}", win::clock().replace(':', ""));
+    }
+    let Some(dir) = outbox_dir() else {
+        return json_resp(500, json!({ "hata": "klasor" }));
+    };
+    if let Err(e) = fs::create_dir_all(&dir) {
+        return json_resp(500, json!({ "hata": e.to_string() }));
+    }
+    let id = app.note_seq.fetch_add(1, Ordering::Relaxed);
+    let dest = dir.join(format!("{id:016x}_{name}"));
+    let result = (|| -> io::Result<u64> {
+        let mut out = io::BufWriter::with_capacity(1 << 20, File::create(&dest)?);
+        let reader = req.as_reader();
+        let mut buf = vec![0u8; 1 << 20];
+        let mut total = 0u64;
+        loop {
+            let n = reader.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            out.write_all(&buf[..n])?;
+            total += n as u64;
+        }
+        out.flush()?;
+        Ok(total)
+    })();
+    let size = match result {
+        Ok(n) => n,
+        Err(e) => {
+            let _ = fs::remove_file(&dest);
+            return json_resp(500, json!({ "hata": e.to_string() }));
+        }
+    };
+    {
+        let mut st = app.state.lock().unwrap();
+        st.outbox.push(OutFile {
+            id,
+            name: name.clone(),
+            path: dest,
+            size,
+        });
+        while st.outbox.len() > 100 {
+            if let Some(old) = st.outbox.first() {
+                let _ = fs::remove_file(&old.path);
+            }
+            st.outbox.remove(0);
+        }
+    }
+    json_resp(200, json!({ "ok": true, "id": id.to_string(), "ad": name, "boyut": size }))
+}
+
+fn serve_outbox(req: Request, app: &App, id: &str) {
+    let parsed = id.parse::<u64>().ok();
+    let found = parsed.and_then(|id| {
+        app.state
+            .lock()
+            .unwrap()
+            .outbox
+            .iter()
+            .find(|f| f.id == id)
+            .map(|f| (f.path.clone(), f.name.clone()))
+    });
+    let Some((path, name)) = found.filter(|(p, _)| p.is_file()) else {
+        let _ = req.respond(json_resp(404, json!({ "hata": "yok" })));
+        return;
+    };
+    let Ok(file) = File::open(&path) else {
+        let _ = req.respond(json_resp(404, json!({ "hata": "yok" })));
+        return;
+    };
+    let resp = Response::from_file(file)
+        .with_header(Header::from_bytes("Content-Type", mime_of(&name)).unwrap())
+        .with_header(Header::from_bytes("Content-Disposition", content_disposition(&name)).unwrap())
+        .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap())
+        .with_header(Header::from_bytes("X-Content-Type-Options", "nosniff").unwrap());
+    let _ = req.respond(resp);
+}
+
 /// Metindeki ilk http(s) adresini ayıklar. `javascript:`, `file:` ve kullanıcı bilgili
 /// (`http://kullanici@...`) adresler açılmaz.
 fn first_http_url(text: &str) -> Option<String> {
@@ -490,6 +674,12 @@ fn handle(mut req: Request, app: &App) {
         .or_else(|| header(&req, "X-Token").map(str::to_string))
         .is_some_and(|t| t == app.token);
     let q = |k: &str| query_param(&url, k).map(percent_decode);
+    // Büyük dosya belleğe alınmaz; yanıt türü diğer uçlardan farklı olduğu için burada dönülür.
+    if req.method() == &Method::Get && path == "/dl" && token_ok {
+        let id = q("id").unwrap_or_default();
+        serve_outbox(req, app, &id);
+        return;
+    }
 
     let resp = match (req.method(), path.as_str()) {
         (Method::Get, "/ping") => json_resp(200, json!({ "ok": true, "app": APP_ID, "surum": update::VERSION })),
@@ -516,8 +706,11 @@ fn handle(mut req: Request, app: &App) {
         ),
         (Method::Get, "/hb") if token_ok => {
             touch_phone(app, peer, loopback);
-            let notlar = notes_list(&app.state.lock().unwrap());
-            json_resp(200, json!({ "ok": true, "notlar": notlar }))
+            let st = app.state.lock().unwrap();
+            let notlar = notes_list(&st);
+            let gelen = outbox_list(&st);
+            drop(st);
+            json_resp(200, json!({ "ok": true, "notlar": notlar, "gelen": gelen }))
         }
         (Method::Post, "/note") if token_ok => {
             touch_phone(app, peer, loopback);
@@ -593,6 +786,17 @@ fn handle(mut req: Request, app: &App) {
             update::apply_and_restart();
             return;
         }
+        (Method::Post, "/api/to-phone") if local => store_for_phone(&mut req, app),
+        (Method::Post, "/api/out-remove") if local => {
+            if let Some(id) = q("id").and_then(|s| s.parse().ok()) {
+                delete_outbox(take_outbox(app, Some(id)));
+            }
+            ok()
+        }
+        (Method::Post, "/api/out-clear") if local => {
+            delete_outbox(take_outbox(app, None));
+            ok()
+        }
         (Method::Post, "/api/note") if local => post_note(&mut req, app, false),
         (Method::Post, "/api/notes-clear") if local => clear_notes(app),
         (Method::Post, "/api/open-url") if local => open_posted_url(&mut req),
@@ -661,6 +865,7 @@ fn state_json(app: &App) -> serde_json::Value {
         "suren": running,
         "dosyalar": files,
         "notlar": notes_list(&st),
+        "giden": outbox_list(&st),
         "dil": st.cfg.lang,
         "sistemDil": lang::system_code(),
         "tema": st.cfg.theme,
@@ -850,6 +1055,7 @@ fn main() {
         install::upkeep();
     }
 
+    reset_outbox_dir();
     let cfg = cfg::load();
     if let Err(e) = fs::create_dir_all(cfg.target()) {
         fatal(&format!("{}\n\n{e}", cfg.target().display()));
@@ -891,6 +1097,7 @@ fn main() {
             running: Vec::new(),
             files: Vec::new(),
             notes: Vec::new(),
+            outbox: Vec::new(),
             phone: None,
             bye: None,
             last_poll: now,

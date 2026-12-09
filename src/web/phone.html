@@ -59,8 +59,14 @@
  <div class="flash" id="noteMsg"></div>
 </section>
 
-<label class="btn" for="f" data-t="p_pick">Choose photos / videos</label>
-<input id="f" type="file" multiple accept="image/*,video/*">
+<section class="clip" id="inbox">
+ <h2 data-t="in_title">From the computer</h2>
+ <p class="sub" data-t="in_sub"></p>
+ <div id="inboxList"></div>
+</section>
+
+<label class="btn" for="f" data-t="p_pick">Choose files</label>
+<input id="f" type="file" multiple>
 <p class="hint" id="hint" data-t="p_tip"></p>
 <div id="sum"></div><div id="list"></div>
 <script>
@@ -82,12 +88,37 @@ function conn(){const c=document.getElementById('conn');c.classList.toggle('lost
 function applyTexts(){
  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
  document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t(e.dataset.ph));
- noteKey='';if(lastNotes)renderNotes(lastNotes);
+ noteKey='';inKey='';if(lastNotes)renderNotes(lastNotes);
 }
 fetch('/i18n.json').then(r=>r.json()).then(all=>{const c=pick(all);EN=all.en;L=all[c]||EN;
  document.documentElement.lang=c;document.documentElement.dir=RTL.includes(c)?'rtl':'ltr';
  applyTexts();upd();conn()});
-let noteKey='',known=new Set(),primed=false,lastNotes=null;
+let noteKey='',known=new Set(),primed=false,lastNotes=null,inKey='',inKnown=new Set(),inPrimed=false;
+function mb(b){b=+b||0;return b>=1073741824?(b/1073741824).toFixed(2)+' GB':b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB'}
+function renderInbox(data){
+ const files=(data&&data.gelen)||[];
+ const box=document.getElementById('inboxList');
+ if(!inPrimed){files.forEach(f=>inKnown.add(f.id));inPrimed=true}
+ else files.forEach(f=>{
+  if(inKnown.has(f.id))return;
+  inKnown.add(f.id);
+  const m=document.getElementById('noteMsg');m.classList.remove('bad');m.textContent=t('in_new');
+  document.getElementById('inbox').scrollIntoView({block:'nearest'});
+ });
+ const key=document.documentElement.lang+'|'+files.map(f=>f.id).join(',');
+ if(key===inKey)return;
+ inKey=key;box.textContent='';
+ if(!files.length){const e=document.createElement('div');e.className='empty';e.textContent=t('in_empty');box.append(e);return}
+ for(const f of files){
+  const row=document.createElement('div');row.className='f';
+  const n=document.createElement('span');n.className='n';n.textContent=f.ad||'';n.title=f.ad||'';
+  const sz=document.createElement('span');sz.className='st';sz.textContent=mb(f.boyut);
+  const a=document.createElement('a');a.className='link';a.textContent=t('in_dl');
+  a.href='/dl?id='+encodeURIComponent(f.id)+'&t='+encodeURIComponent(T);
+  a.target='_blank';a.rel='noopener';
+  row.append(n,sz,a);box.append(row);
+ }
+}
 function linkify(el,text){
  el.textContent='';
  const re=/https?:\/\/[^\s<>"']+/gi;
@@ -122,6 +153,7 @@ function copyText(s){
 }
 function renderNotes(data){
  if(data)lastNotes=data;
+ renderInbox(lastNotes);
  const notes=(lastNotes&&lastNotes.notlar)||[];
  const key=document.documentElement.lang+'|'+notes.map(n=>n.id).join(',');
  const box=document.getElementById('noteList');

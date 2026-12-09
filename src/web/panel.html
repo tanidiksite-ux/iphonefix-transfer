@@ -140,6 +140,8 @@ main{flex:1;min-width:0;overflow:auto;padding:18px 22px;display:flex;flex-direct
 .nitem .txt a{color:var(--accent);cursor:pointer}
 .nitem .acts{flex:none;display:flex;gap:2px}
 .nitem.new{animation:in 1.2s ease}
+.sent{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.sent .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast{position:fixed;left:50%;top:22px;transform:translateX(-50%);opacity:0;background:#202124;color:#fff;padding:8px 14px;border-radius:3px;font-size:13px;transition:opacity .2s;pointer-events:none;z-index:5}
 .toast.show{opacity:1}
 @media (max-width:760px){aside{width:168px}.connect{flex-direction:column;text-align:center}.sponsor ul{grid-template-columns:1fr}.summary>div{min-width:0}}
@@ -214,6 +216,17 @@ body.pre main:after{content:none;margin:0}
         <div id="files"></div>
       </section>
     </div>
+
+    <section class="panel clip" id="outbox">
+      <div class="clip-h">
+        <div class="grow"><b data-t="out_title"></b><div class="muted" data-t="out_sub"></div></div>
+        <button class="link" id="outClear" data-t="notes_clear" hidden></button>
+      </div>
+      <div id="outList"></div>
+      <div class="muted" id="outProg" hidden></div>
+      <button class="primary" id="outPick" data-t="out_pick"></button>
+      <input id="outFiles" type="file" multiple hidden>
+    </section>
 
     <section class="panel clip" id="clip">
       <div class="clip-h">
@@ -307,7 +320,7 @@ function applyLang(){
   const add=(v,n)=>{const o=document.createElement('option');o.value=v;o.textContent=n;sel.append(o)};
   add('oto',t('auto')+' ('+((ALL[S?S.sistemDil:'en']||EN)._name)+')');
   Object.keys(ALL).sort((a,b)=>ALL[a]._name.localeCompare(ALL[b]._name)).forEach(c=>add(c,ALL[c]._name));
-  sel.value=S?S.dil:'oto';lastKey='';noteKey='';
+  sel.value=S?S.dil:'oto';lastKey='';noteKey='';outKey='';
 }
 function applyTheme(){
   const v=S?S.tema:'sistem';
@@ -368,6 +381,25 @@ function render(){
   if(g.denetim&&g.faz!=='checking'&&g.faz!=='downloading')u+=' · '+t('up_last',g.denetim);
   $('upText').textContent=u;$('upInstall').hidden=g.faz!=='ready';
   renderNotes(s);
+  renderOut(s);
+}
+let outKey='';
+function renderOut(s){
+  const files=s.giden||[];
+  const key=document.documentElement.lang+'|'+files.map(f=>f.id).join(',');
+  $('outClear').hidden=!files.length;
+  if(key===outKey)return;
+  outKey=key;
+  const box=$('outList');box.textContent='';
+  if(!files.length){const e=document.createElement('div');e.className='muted';e.style.fontSize='13px';e.textContent=t('out_empty');box.append(e);return}
+  for(const f of files){
+    const row=document.createElement('div');row.className='sent';
+    const n=document.createElement('div');n.className='nm';n.textContent=f.ad||'';n.title=f.ad||'';
+    const sz=document.createElement('span');sz.className='muted';sz.textContent=mb(f.boyut);
+    const c=document.createElement('button');c.className='link';c.textContent=t('out_remove');
+    c.onclick=()=>post('/api/out-remove',{id:f.id});
+    row.append(n,sz,c);box.append(row);
+  }
 }
 let noteKey='',noteKnown=new Set(),notesPrimed=false;
 function openUrl(href){fetch('/api/open-url',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:href})}
@@ -447,6 +479,25 @@ $('upInstall').onclick=()=>post('/api/update-install');
 $('goNotes').onclick=()=>{$$('nav button').forEach(x=>x.classList.toggle('on',x.dataset.tab==='transfer'));
   ['transfer','settings','about'].forEach(n=>$('tab-'+n).hidden=n!=='transfer');$('noteIn').focus()};
 $('notesClear').onclick=()=>post('/api/notes-clear');
+$('outClear').onclick=()=>post('/api/out-clear');
+$('outPick').onclick=()=>$('outFiles').click();
+$('outFiles').onchange=()=>{
+  const files=[...$('outFiles').files];$('outFiles').value='';
+  if(!files.length)return;
+  $('outPick').disabled=true;
+  const send=(i)=>{
+    if(i>=files.length){$('outProg').hidden=true;$('outPick').disabled=false;tick();return}
+    const f=files[i];
+    $('outProg').hidden=false;$('outProg').textContent=t('out_sending',i+1,files.length,f.name);
+    const x=new XMLHttpRequest();
+    x.open('POST','/api/to-phone');
+    x.setRequestHeader('X-Filename',encodeURIComponent(f.name));
+    x.onload=()=>{if(x.status!==200)toast(t('out_fail'));send(i+1)};
+    x.onerror=()=>{toast(t('out_fail'));send(i+1)};
+    x.send(f);
+  };
+  send(0);
+};
 $('noteSend').onclick=async()=>{
   const text=$('noteIn').value;if(!text.trim())return;
   $('noteSend').disabled=true;
